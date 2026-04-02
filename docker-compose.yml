@@ -1,0 +1,134 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: auctiondb
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - auction-network
+
+  watcher-service:
+    build: auction-watcher
+    depends_on:
+      - rabbitmq
+    ports:
+      - "2113:2113"
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    networks:
+      - watcher-network
+
+  analytics-service:
+    build: analytics-service
+    environment:
+      - PRODUCT_SERVICE_URL=http://auction-service:8084
+    depends_on:
+      - auction-service
+    ports:
+      - "8086:8086"
+    networks:
+      - auction-network
+      - analytics-network
+
+
+  auction-service:
+    build: product-service
+    depends_on:
+      - db
+      - auction-redis
+      - rabbitmq
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: auctiondb
+      REDIS_HOST: auction-redis
+      REDIS_PORT: 6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    ports:
+      - "8084:8084"
+      - "2112:2112"
+    networks:
+      - auction-network
+
+  auction-redis:
+    image: redis:8
+    container_name: auction-redis
+    networks:
+      - auction-network
+    ports:
+      - "6379:6379"
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"   # порт для общения
+      - "15672:15672" # интерфейс Rabbit
+      - "15692:15692" # Метрики
+    networks:
+      - auction-network
+      - watcher-network
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-rabbitmq_prometheus true"
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./alert_rules.yml:/etc/prometheus/alert_rules.yml
+    networks:
+      - analytics-network
+      - auction-network
+      - watcher-network
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - analytics-network
+      - auction-network
+      - watcher-network
+    depends_on:
+      - prometheus
+
+  alertmanager:
+    image: prom/alertmanager:v0.24.0
+    container_name: alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml
+    networks:
+      - watcher-network
+      - auction-network
+      - analytics-network
+
+
+volumes:
+  pgdata:
+  grafana-data:
+
+networks:
+  auction-network:
+  watcher-network:
+  analytics-network:

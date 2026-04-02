@@ -1,0 +1,38 @@
+basePath: /
+definitions:
+  internal.AuctionStats:
+    properties:
+      average_cost:
+        type: number
+      closed_auctions:
+        type: integer
+      total_auctions:
+        type: integer
+    type: object
+host: localhost:8086
+info:
+  contact: {}
+  description: This is a simple analytics service API.
+  title: Analytics Service API
+  version: "1.0"
+paths:
+  /analyze:
+    get:
+      description: Возвращает общее количество и количество закрытых аукционов
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal.AuctionStats'
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Получить аналитику по аукционам
+      tags:
+      - Analytics
+swagger: "2.0"

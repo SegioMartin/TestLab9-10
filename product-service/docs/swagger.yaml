@@ -1,0 +1,192 @@
+basePath: /
+definitions:
+  command.CloseAuctionCommand:
+    properties:
+      auction_id:
+        type: string
+    type: object
+  command.CreateAuctionCommand:
+    properties:
+      product:
+        type: string
+      start_price:
+        type: number
+    type: object
+  command.PlaceBidCommand:
+    properties:
+      amount:
+        type: number
+      bidder:
+        type: string
+    type: object
+  model.Auction:
+    properties:
+      created_at:
+        type: string
+      current_price:
+        type: number
+      highest_bidder:
+        type: string
+      id:
+        type: string
+      last_bid_time:
+        type: string
+      product_name:
+        type: string
+      status:
+        description: '"active" | "closed"'
+        type: string
+    type: object
+host: localhost:8084
+info:
+  contact: {}
+  description: CQRS + Event Sourcing демо.
+  title: Product Auction Service
+  version: "1.0"
+paths:
+  /auctions:
+    get:
+      description: Возвращает список всех аукционов
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/model.Auction'
+            type: array
+        "500":
+          description: Ошибка сервера
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Получить все аукционы
+      tags:
+      - Query
+  /auctions/{id}:
+    get:
+      description: Возвращает аукцион по заданному идентификатору
+      parameters:
+      - description: ID аукциона
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.Auction'
+        "404":
+          description: Аукцион не найден
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Получить аукцион по ID
+      tags:
+      - Query
+  /close-auction:
+    post:
+      description: Closes the auction with the given ID
+      parameters:
+      - description: Auction ID
+        in: body
+        name: auction_id
+        required: true
+        schema:
+          $ref: '#/definitions/command.CloseAuctionCommand'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Close an auction
+      tags:
+      - Auction
+  /create-auction:
+    post:
+      consumes:
+      - application/json
+      description: Creates a new auction with provided details
+      parameters:
+      - description: Auction data
+        in: body
+        name: auction
+        required: true
+        schema:
+          $ref: '#/definitions/command.CreateAuctionCommand'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            type: string
+        "400":
+          description: Invalid input
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create a new auction
+      tags:
+      - Auction
+  /place-bid/{id}:
+    post:
+      consumes:
+      - application/json
+      description: Places a bid on the auction with the given ID
+      parameters:
+      - description: Auction ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Bid data
+        in: body
+        name: bid
+        required: true
+        schema:
+          $ref: '#/definitions/command.PlaceBidCommand'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+        "400":
+          description: Invalid input
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Place a bid on an auction
+      tags:
+      - Auction
+swagger: "2.0"
